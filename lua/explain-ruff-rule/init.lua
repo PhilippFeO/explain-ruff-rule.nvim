@@ -28,7 +28,7 @@ local function show_rule(rule)
         return #output[i + 1]
       end
     )))
-  local width = max_line_length
+  local width = math.min(vim.o.columns - 6, max_line_length)
   local height = math.min(vim.o.lines - 6, #output)
 
   vim.api.nvim_open_win(buf, true, {
