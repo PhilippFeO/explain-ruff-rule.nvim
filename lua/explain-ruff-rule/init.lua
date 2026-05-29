@@ -2,6 +2,11 @@ local M = {}
 
 M.config = {}
 
+function M.setup(opts)
+  -- Merge user config
+  M.config = vim.tbl_deep_extend("force", M.config, opts or {})
+end
+
 ---Show Floating Window explaining the submitted Ruff rule. The Window contains the output of the `ruff rule {rule}` command.
 ---@param rule string | nil
 ---@return nil
@@ -21,7 +26,7 @@ local function show_rule(rule)
   vim.bo[buf].modifiable = false
 
   -- Adjust width of floating window to the length of the longes line.
-  -- Find index of chapter '## References' to exclude it's lines from the max_line_length calculation. This chapter contains mostly URLs, which are long and distort the width of the Floating Window since it's width should be aligned to the text/explanation/content.
+  -- Find index of chapter '## References' (if present) to exclude it's lines from the max_line_length calculation. This chapter contains mostly URLs, which are long and distort the width of the Floating Window since it's width should be aligned to the text/explanation/content.
   -- With respecting URLs there would be a lot of empty space next to the explanation.
   local idx = vim.iter(output):enumerate():find(function(_, v) return v == '## References' end)
   local max_line_length = math.max(
@@ -32,7 +37,7 @@ local function show_rule(rule)
         output,
         function(i)
           -- Skip everything after "## References", ie. URLs, s. above.
-          if i >= idx then
+          if idx ~= nil and i >= idx then
             return 0
           else
             return #output[i + 1]
@@ -61,20 +66,20 @@ local function show_rule(rule)
   vim.keymap.set("n", "<Esc>", "<cmd>close<cr>", { buffer = buf, silent = true })
 end
 
-function M.setup(opts)
-  -- Merge user config
-  M.config = vim.tbl_deep_extend("force", M.config, opts or {})
-end
 
+---Collect Ruff rule(s).
 function M.run()
   vim.api.nvim_create_user_command("ExplainRuffRule", function(uc_opts)
-    ---@type string | integer
-    vim.print(uc_opts.args)
-    local rule = uc_opts.args
+    ---@type table<string>
     local rules = {}
 
-    -- If no arg given, try to grab the rule code from the diagnostic under cursor.
-    if rule == "" then
+    -- Use submitted rule
+    if uc_opts.args ~= "" then
+      table.insert(rules, uc_opts.args)
+    end
+
+    -- If no rule given, try to grab the rule code from the diagnostic under cursor.
+    if #rules == 0 then
       -- (1, 0) indexed (row, col)-tuple
       local cursor = vim.api.nvim_win_get_cursor(0)
       local diagnostics = vim.diagnostic.get(0, { lnum = cursor[1] - 1 })
@@ -88,20 +93,21 @@ function M.run()
 
     -- Show or select rule
     if #rules == 0 then
-      vim.notify("No ruff rule found at cursor", vim.log.levels.WARN)
+      vim.notify("No ruff rule found at cursor.", vim.log.levels.WARN)
       return
     elseif #rules == 1 then
       show_rule(rules[1])
     else
       vim.ui.select(
         rules,
-        { prompt = 'Chose a Rule:', },
-        function(chosen_rule)
-          show_rule(chosen_rule)
+        { prompt = 'Select a Rule:', },
+        function(selected_rule)
+          show_rule(selected_rule)
         end
       )
     end
   end, {
+    nargs = '?',
     desc = "Explain a ruff rule (uses diagnostic under cursor if no rule given)",
   })
 end
