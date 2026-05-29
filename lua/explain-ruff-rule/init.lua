@@ -6,10 +6,11 @@ M.config = {}
 ---@param rule string | nil
 ---@return nil
 local function show_rule(rule)
-  -- Dont show anything if no rule was provided (if user aborts vim.ui.select())
+  -- Dont show anything if no rule was provided (if user aborts vim.ui.select()).
   if rule == nil then
     return
   end
+
   -- Run `ruff rule {rule}`
   local output = vim.fn.systemlist("ruff rule " .. vim.fn.shellescape(rule))
 
@@ -19,15 +20,25 @@ local function show_rule(rule)
   vim.bo[buf].filetype = "markdown"
   vim.bo[buf].modifiable = false
 
-  -- Adjust width of floating window to the length of the longes line
+  -- Adjust width of floating window to the length of the longes line.
+  -- Find index of chapter '## References' to exclude it's lines from the max_line_length calculation. This chapter contains mostly URLs, which are long and distort the width of the Floating Window since it's width should be aligned to the text/explanation/content.
+  -- With respecting URLs there would be a lot of empty space next to the explanation.
+  local idx = vim.iter(output):enumerate():find(function(_, v) return v == '## References' end)
   local max_line_length = math.max(
-  -- `output` is a List => function receives index
-  -- Since it's a Vim function, it's indices start at 0, so `+ 1` for Lua compatability
-    unpack(vim.fn.map(output,
-      function(i)
-        return #output[i + 1]
-      end
-    )))
+    unpack(
+    -- `h map()`: `output` is a list => function receives index.
+    -- Since it's a native Vim function, it's indices start at 0, so `+ 1` for Lua compatability.
+      vim.fn.map(
+        output,
+        function(i)
+          -- Skip everything after "## References", ie. URLs, s. above.
+          if i >= idx then
+            return 0
+          else
+            return #output[i + 1]
+          end
+        end
+      )))
   local width = math.min(vim.o.columns - 6, max_line_length)
   local height = math.min(vim.o.lines - 6, #output)
 
@@ -35,10 +46,12 @@ local function show_rule(rule)
     relative = "editor",
     width = width,
     height = height,
+    -- center floating window
     row = math.floor((vim.o.lines - height) / 2),
     col = math.floor((vim.o.columns - width) / 2),
+    -- plain text window
     style = "minimal",
-    border = "rounded",
+    border = M.config.border,
     title = " ruff: " .. rule .. " ",
     title_pos = "center",
   })
@@ -51,20 +64,21 @@ end
 function M.setup(opts)
   -- Merge user config
   M.config = vim.tbl_deep_extend("force", M.config, opts or {})
+end
 
+function M.run()
   vim.api.nvim_create_user_command("ExplainRuffRule", function(uc_opts)
     ---@type string | integer
     vim.print(uc_opts.args)
     local rule = uc_opts.args
     local rules = {}
 
-    -- If no arg given, try to grab the rule code from the diagnostic under cursor
+    -- If no arg given, try to grab the rule code from the diagnostic under cursor.
     if rule == "" then
       -- (1, 0) indexed (row, col)-tuple
       local cursor = vim.api.nvim_win_get_cursor(0)
       local diagnostics = vim.diagnostic.get(0, { lnum = cursor[1] - 1 })
-      -- Iterate over all diagnostics for the current line and collect them
-      -- (to be selected by the user)
+      -- Iterate over all diagnostics for the current line and collect them (to be selected by the user).
       for _, d in ipairs(diagnostics) do
         if d.source == 'Ruff' then
           table.insert(rules, d.code)
@@ -92,4 +106,4 @@ function M.setup(opts)
   })
 end
 
-M.setup({})
+return M

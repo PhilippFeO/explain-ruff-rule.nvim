@@ -1,10 +1,10 @@
 ---@diagnostic disable-next-line: unused-local
 local function on_attach(client, bufnr)
   -- Guard: only run once per buffer
-  if vim.b[0].did_my_python_plugin then return end
-  vim.b[0].did_my_python_plugin = true
+  if vim.b[0].explain_ruff_rule then return end
+  vim.b[0].explain_ruff_rule = true
 
-  require('explain-ruff-rule') --.on_attach(client, bufnr)
+  require('explain-ruff-rule').run()
 end
 
 -- LSP may already be attached (e.g. on :e or buffer re-use)

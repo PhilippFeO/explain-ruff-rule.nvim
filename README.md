@@ -2,7 +2,8 @@
 
 A Neovim plugin that explains [Ruff](https://docs.astral.sh/ruff/) lint rules in a floating window — either by rule code or directly from a diagnostic under the cursor.
 
-Place the cursor on a (line with) Ruff diagnostic and run `:ExplainRuffRule`. A centered floating window opens with the rule's documentation rendered as Markdown.
+Place the cursor on a (line with) Ruff diagnostics and run `:ExplainRuffRule`. A centered floating window opens with the rule's documentation rendered as Markdown or a selection menu, if multiple Ruff diagnostics are found.  
+The window's width corresponds to it's explanatory part, ie. the URLs withtin `## References` at the end of each Ruff rule are wrapped.
 
 ## Requirements
 
@@ -18,6 +19,9 @@ The plugin only makes sense, when `Ruff` is used, which targets Python, so don't
 {
   'PhilippFeO/explain-ruff-rule.nvim'
   ft = 'python',
+  opts = {
+        border = "rounded",  -- s. `:help nvim_open_win()`
+  },
 }
 ```
 
@@ -45,13 +49,3 @@ Inside the floating window:
 The plugin registers the `:ExplainRuffRule` command on setup. When called without an argument it reads the first Ruff diagnostic on the current line, then shells out to `ruff rule <code>` and displays the output in a centered floating window with Markdown syntax highlighting.
 
 The `after/ftplugin/python.lua` file auto-loads the plugin for Python buffers once the `ruff` LSP client attaches, so no manual setup call is required for Python files.
-
-<!-- ## Setup -->
-<!---->
-<!-- The plugin calls `setup({})` automatically, so explicit configuration is optional. If you need to customize it: -->
-<!---->
-<!-- ```lua -->
-<!-- require("explain-ruff-rule").setup({ -->
-<!--   -- future options -->
-<!-- }) -->
-```
