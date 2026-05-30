@@ -1,3 +1,7 @@
+-- vim.lsp.get_clients({name="ruff"})[1].id == 4
+-- vim.lsp.diagnostic.get_namespace(4) == 44
+-- vim.diagnostic.get(0, {namespace=44}) == {} (ruff is often 45, basedpyright: 50 <> 54)
+
 local M = {}
 
 M.config = {}
@@ -67,11 +71,15 @@ local function show_rule(rule)
 end
 
 
----Collect Ruff rule(s).
+---Collect Ruff rule(s), let user select and show Floating Window containing the rule's documentation.
 function M.run()
   vim.api.nvim_create_user_command("ExplainRuffRule", function(uc_opts)
-    ---@type table<string>
+    ---@alias Rule string
+    ---@type table<table<Rule, string>>
     local rules = {}
+    --- Used to pad all rule codes, so the message align in the selection UI.
+    ---@type string | integer
+    local longest_rule_code = ''
 
     -- Use submitted rule
     if uc_opts.args ~= "" then
@@ -86,7 +94,8 @@ function M.run()
       -- Iterate over all diagnostics for the current line and collect them (to be selected by the user).
       for _, d in ipairs(diagnostics) do
         if d.source == 'Ruff' then
-          table.insert(rules, d.code)
+          if #d.code > #longest_rule_code then longest_rule_code = d.code end
+          table.insert(rules, { code = d.code, message = d.message })
         end
       end
     end
@@ -96,11 +105,21 @@ function M.run()
       vim.notify("No ruff rule found at cursor.", vim.log.levels.WARN)
       return
     elseif #rules == 1 then
-      show_rule(rules[1])
+      show_rule(rules[1].code)
     else
+      local format_pad_string = string.format('%%-%ds', #longest_rule_code)
       vim.ui.select(
         rules,
-        { prompt = 'Select a Rule:', },
+        {
+          prompt = 'Select a Rule:',
+          format_item =
+          ---Pad rule codes with space, so messages align.
+          ---@param code_msg table<Rule, string>
+          ---@return string
+              function(code_msg)
+                return string.format(format_pad_string, code_msg.code) .. '   ' .. code_msg.message
+              end
+        },
         function(selected_rule)
           show_rule(selected_rule)
         end
