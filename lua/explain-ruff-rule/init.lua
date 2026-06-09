@@ -120,8 +120,9 @@ function M.run()
                 return string.format(format_pad_string, code_msg.code) .. '   ' .. code_msg.message
               end
         },
+        ---@param selected_rule table<Rule, string>
         function(selected_rule)
-          show_rule(selected_rule)
+          show_rule(selected_rule.code)
         end
       )
     end
